@@ -1,0 +1,42 @@
+name: Build Windows game
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build EXE
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pyinstaller --noconfirm --clean --onefile --windowed --name KrasnyBlok game.py
+      - name: Create desktop shortcut
+        shell: powershell
+        run: |
+          $shell = New-Object -ComObject WScript.Shell
+          $shortcut = $shell.CreateShortcut("$pwd\dist\Красный блок.lnk")
+          $shortcut.TargetPath = "$pwd\dist\KrasnyBlok.exe"
+          $shortcut.WorkingDirectory = "$pwd\dist"
+          $shortcut.Save()
+      - name: Package
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory -Force -Path package | Out-Null
+          Copy-Item dist\KrasnyBlok.exe package\Игра.exe
+          Copy-Item "dist\Красный блок.lnk" package\Ярлык игры.lnk
+          Compress-Archive -Path package\* -DestinationPath Красный-блок-Windows.zip
+      - name: Upload game
+        uses: actions/upload-artifact@v4
+        with:
+          name: Красный-блок-Windows
+          path: Красный-блок-Windows.zip
