@@ -19,24 +19,24 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-          pyinstaller --noconfirm --clean --onefile --windowed --name KrasnyBlok game.py
+          pyinstaller --noconfirm --clean --onefile --windowed --name Game game.py
       - name: Create desktop shortcut
         shell: powershell
         run: |
           $shell = New-Object -ComObject WScript.Shell
-          $shortcut = $shell.CreateShortcut("$pwd\dist\Красный блок.lnk")
-          $shortcut.TargetPath = "$pwd\dist\KrasnyBlok.exe"
+          $shortcut = $shell.CreateShortcut("$pwd\dist\Game.lnk")
+          $shortcut.TargetPath = "$pwd\dist\Game.exe"
           $shortcut.WorkingDirectory = "$pwd\dist"
           $shortcut.Save()
       - name: Package
         shell: powershell
         run: |
           New-Item -ItemType Directory -Force -Path package | Out-Null
-          Copy-Item dist\KrasnyBlok.exe package\Игра.exe
-          Copy-Item "dist\Красный блок.lnk" package\Ярлык игры.lnk
-          Compress-Archive -Path package\* -DestinationPath Красный-блок-Windows.zip
+          Copy-Item dist\Game.exe package\Game.exe
+          Copy-Item dist\Game.lnk package\Game.lnk
+          Compress-Archive -Path package\* -DestinationPath game-windows.zip
       - name: Upload game
         uses: actions/upload-artifact@v4
         with:
-          name: Красный-блок-Windows
-          path: Красный-блок-Windows.zip
+          name: game-windows
+          path: game-windows.zip
