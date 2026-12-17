@@ -3,10 +3,118 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Красный экран</title>
+  <title>Не поймай красный блок</title>
   <style>
-    html, body { margin: 0; width: 100%; height: 100%; background: #ff0000; }
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: grid; place-items: center;
+      font-family: system-ui, sans-serif; color: #fff;
+      background: radial-gradient(circle at top, #26345d, #0b1020 70%);
+    }
+    .wrap { width: min(94vw, 760px); text-align: center; }
+    h1 { margin: 0 0 8px; font-size: clamp(24px, 5vw, 42px); }
+    p { margin: 6px 0 14px; opacity: .8; }
+    .bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 10px 0; }
+    .score { font-size: 20px; font-weight: 700; }
+    button {
+      border: 0; border-radius: 10px; padding: 10px 14px; cursor: pointer;
+      color: #fff; background: #355cff; font-weight: 700;
+    }
+    button:hover { filter: brightness(1.15); }
+    canvas {
+      width: 100%; max-width: 720px; aspect-ratio: 16 / 9; display: block;
+      border: 3px solid #fff; border-radius: 14px; background: #121936;
+      box-shadow: 0 14px 40px #0008; touch-action: none;
+    }
+    #status { min-height: 26px; font-weight: 700; }
   </style>
 </head>
-<body></body>
+<body>
+  <main class="wrap">
+    <h1>Не поймай красный блок</h1>
+    <p>Двигайся стрелками или A/D и уклоняйся от падающих блоков.</p>
+    <div class="bar">
+      <span class="score">Счёт: <span id="score">0</span></span>
+      <span id="status">Игра началась!</span>
+      <button id="download">Скачать игру</button>
+    </div>
+    <canvas id="game" width="720" height="405"></canvas>
+  </main>
+<script>
+const canvas = document.querySelector('#game');
+const ctx = canvas.getContext('2d');
+const scoreEl = document.querySelector('#score');
+const statusEl = document.querySelector('#status');
+const player = { x: 340, y: 360, w: 40, h: 18, speed: 6 };
+const keys = {};
+let blocks = [], score = 0, running = true, last = 0, spawn = 0;
+
+addEventListener('keydown', e => {
+  keys[e.key.toLowerCase()] = true;
+  if (!running && (e.key === 'Enter' || e.key === ' ')) reset();
+});
+addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+
+function reset() {
+  player.x = 340; blocks = []; score = 0; running = true; spawn = 0;
+  statusEl.textContent = 'Игра началась!';
+  scoreEl.textContent = score;
+  requestAnimationFrame(loop);
+}
+function hit(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#18234b'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.strokeStyle = '#ffffff10'; ctx.lineWidth = 1;
+  for (let x = 0; x < canvas.width; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke(); }
+  for (let y = 0; y < canvas.height; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke(); }
+  ctx.fillStyle = '#57e6ff'; ctx.shadowColor = '#57e6ff'; ctx.shadowBlur = 16;
+  ctx.fillRect(player.x, player.y, player.w, player.h); ctx.shadowBlur = 0;
+  blocks.forEach(b => {
+    ctx.fillStyle = '#ff3b4e'; ctx.shadowColor = '#ff3b4e'; ctx.shadowBlur = 12;
+    ctx.fillRect(b.x, b.y, b.w, b.h); ctx.shadowBlur = 0;
+  });
+  if (!running) {
+    ctx.fillStyle = '#0009'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
+    ctx.font = 'bold 34px system-ui'; ctx.fillText('Игра окончена', canvas.width / 2, 175);
+    ctx.font = '20px system-ui'; ctx.fillText('Нажми Enter или пробел, чтобы начать заново', canvas.width / 2, 220);
+  }
+}
+function loop(t) {
+  if (!running) { draw(); return; }
+  const dt = Math.min(32, t - last || 16); last = t;
+  if (keys.arrowleft || keys.a) player.x -= player.speed * dt / 16;
+  if (keys.arrowright || keys.d) player.x += player.speed * dt / 16;
+  player.x = Math.max(0, Math.min(canvas.width - player.w, player.x));
+  spawn += dt;
+  if (spawn > Math.max(260, 760 - score * 8)) {
+    spawn = 0;
+    const size = 18 + Math.random() * 24;
+    blocks.push({ x: Math.random() * (canvas.width - size), y: -size, w: size, h: size, speed: 2.2 + Math.random() * 2 + score / 80 });
+  }
+  blocks.forEach(b => b.y += b.speed * dt / 16);
+  blocks = blocks.filter(b => {
+    if (hit(player, b)) {
+      running = false; statusEl.textContent = 'Столкновение!';
+      return true;
+    }
+    if (b.y > canvas.height) { score++; scoreEl.textContent = score; return false; }
+    return true;
+  });
+  draw();
+  requestAnimationFrame(loop);
+}
+document.querySelector('#download').addEventListener('click', () => {
+  const blob = new Blob(['<!doctype html>\n' + document.documentElement.outerHTML], {type: 'text/html;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'krasny-blok.html'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+requestAnimationFrame(loop);
+</script>
+</body>
 </html>
